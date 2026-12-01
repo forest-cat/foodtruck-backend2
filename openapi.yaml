@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info:
+  title: Food Truck Inventory Backend API
+  version: 1.0.0
+  description: >
+    Online truck-to-backend inventory reporting. POS offline operation is not
+    required; callers may retry using messageId for idempotency.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: Service is ready.
+  /api/v1/inventory:
+    get:
+      operationId: getInventory
+      responses:
+        "200":
+          description: Current inventory snapshot.
+  /api/v1/inventory-changes:
+    post:
+      operationId: reportInventoryChange
+      summary: Report a truck stock change (usually caused by a sale)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryChangeRequest"
+      responses:
+        "201":
+          description: Inventory was updated; any resulting replenishment request is included.
+        "200":
+          description: The messageId was already processed; no second stock change was applied.
+        "400":
+          description: Invalid request.
+components:
+  schemas:
+    InventoryChangeRequest:
+      type: object
+      required: [truckId, timestamp, items]
+      properties:
+        messageId:
+          type: string
+          description: Stable client-generated ID used to make retries idempotent.
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        truckId:
+          type: string
+          example: "TRUCK-01"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-06-06T12:30:00Z"
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [articleId, quantityChange]
+            properties:
+              articleId:
+                type: string
+                example: "ART-BURGER-01"
+              quantityChange:
+                type: integer
+                description: Negative for sales; positive for stock intake or corrections.
+                example: -2
