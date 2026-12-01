@@ -72,6 +72,39 @@ defmodule FoodtruckBackend.InventoryTest do
     assert second.duplicate
   end
 
+  test "sets and persists a truck article minimum" do
+    truck_id = "TEST-TRUCK-#{System.unique_integer([:positive])}"
+    article_id = "TEST-ARTICLE"
+    minimum_key = {:minimum, truck_id, article_id}
+    stock_key = {:stock, truck_id, article_id}
+
+    :ok = :dets.insert(:foodtruck_inventory, {stock_key, 3})
+    on_exit(fn ->
+      :dets.delete(:foodtruck_inventory, minimum_key)
+      :dets.delete(:foodtruck_inventory, stock_key)
+      :dets.sync(:foodtruck_inventory)
+    end)
+
+    assert {:ok, %{minimum: 9}} =
+             FoodtruckBackend.Inventory.set_minimum(truck_id, article_id, 9)
+
+    updated =
+      Enum.find(FoodtruckBackend.Inventory.snapshot(), fn item ->
+        item.truckId == truck_id and item.articleId == article_id
+      end)
+
+    assert updated.minimum == 9
+    assert :dets.lookup(:foodtruck_inventory, minimum_key) == [{minimum_key, 9}]
+
+    truck = Enum.find(FoodtruckBackend.Inventory.dashboard().trucks, &(&1.truckId == truck_id))
+    assert truck.status == "needs_restock"
+  end
+
+  test "rejects an invalid minimum" do
+    assert {:error, :invalid_minimum} =
+             FoodtruckBackend.Inventory.set_minimum("TRUCK-01", "ART-BURGER-01", -1)
+  end
+
   test "rejects malformed inventory changes without changing stock" do
     before = FoodtruckBackend.Inventory.snapshot()
 

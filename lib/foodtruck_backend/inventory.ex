@@ -15,6 +15,8 @@ defmodule FoodtruckBackend.Inventory do
   def report_change(payload), do: GenServer.call(__MODULE__, {:report_change, payload}, 15_000)
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
   def dashboard, do: GenServer.call(__MODULE__, :dashboard)
+  def set_minimum(truck_id, article_id, minimum),
+    do: GenServer.call(__MODULE__, {:set_minimum, truck_id, article_id, minimum})
 
   @impl true
   def init(opts) do
@@ -45,6 +47,20 @@ defmodule FoodtruckBackend.Inventory do
 
   def handle_call(:snapshot, _from, state) do
     {:reply, inventory_snapshot(state.table), state}
+  end
+
+  def handle_call({:set_minimum, truck_id, article_id, minimum}, _from, state)
+      when is_binary(truck_id) and truck_id != "" and is_binary(article_id) and article_id != "" and
+             is_integer(minimum) and minimum >= 0 do
+    key = {:minimum, truck_id, article_id}
+    :ok = :dets.insert(state.table, {key, minimum})
+    :ok = :dets.sync(state.table)
+
+    {:reply, {:ok, %{truckId: truck_id, articleId: article_id, minimum: minimum}}, state}
+  end
+
+  def handle_call({:set_minimum, _truck_id, _article_id, _minimum}, _from, state) do
+    {:reply, {:error, :invalid_minimum}, state}
   end
 
   def handle_call(:dashboard, _from, state) do

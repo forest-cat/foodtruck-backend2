@@ -47,6 +47,8 @@ Ein Team von 5±2 Personen kann einen dieser Bereiche von Anforderungen bis Betr
 
 **Entscheidung:** Ein Artikel löst Nachschub aus, wenn der neue Bestand strikt unter seinem Mindestbestand liegt. Die Bestellmenge entspricht zunächst `Mindestbestand - aktueller Bestand`. Für die Demo ist ein Truck und ein kleiner Stammdatensatz vorbelegt. Echtbetrieb benötigt administrierbare Artikel-/Truck-Stammdaten, Lieferzeiten, Sicherheitsbestände und eine Tour-Bündelungsfrist; diese sind noch offene Domänenentscheidungen.
 
+Die interaktive Shell-Funktion `FoodtruckBackend.Inventory.set_minimum/3` aktualisiert und synchronisiert einen Mindestbestand in DETS. Eine Änderung, die einen Artikel unter den neuen Grenzwert setzt, wird im Dashboard als kritisch markiert; der Transportauftrag entsteht beim nächsten Bestandsereignis. Die Demo bietet noch keine separate Stammdaten-HTTP-API.
+
 ## Umfang, Last und Betriebsqualität
 
 - **Mengengerüst:** Annahme 40 Trucks × ca. 300 Verkäufe/Tag = 12.000 Änderungen/Tag; ca. 5–10 Ereignisse/Sekunde zur Mittagsspitze. Die Demo ist nicht für diese Last oder mehrere Backend-Knoten getestet.

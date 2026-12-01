@@ -26,4 +26,14 @@ curl -i -X POST http://localhost:8080/api/v1/inventory-changes \
 
 Die Demo startet standardmäßig mit 8 Burgern (Mindestbestand 5). Das Formular sendet standardmäßig `-5`, setzt den Bestand dadurch auf 3 und erzeugt sichtbar einen Nachbestellauftrag mit Demo-Tour. Wiederholung desselben `messageId` ändert den Bestand nicht erneut. Daten liegen unter `data/inventory.dets`; für einen frischen Bestand `DATA_DIR=/tmp/foodtruck-demo mix run --no-halt` verwenden.
 
+Mindestbestand im interaktiven Elixir-Shell anpassen:
+
+```elixir
+FoodtruckBackend.Inventory.set_minimum("TRUCK-02", "ART-BURGER-01", 3)
+FoodtruckBackend.Inventory.set_minimum("TRUCK-03", "ART-BURGER-01", 2)
+FoodtruckBackend.Inventory.dashboard().trucks
+```
+
+Der neue Mindestbestand wird sofort gespeichert und im Dashboard angezeigt. Wird er über den aktuellen Bestand gesetzt, erscheint der Truck als `needs_restock`; ein Transportauftrag wird beim nächsten Bestandsereignis ausgelöst.
+
 API-Definition: [`openapi.yaml`](openapi.yaml). Architekturentscheidungen, Annahmen, Demoablauf und offene Produktionslücken: [`ARCHITECTURE.md`](ARCHITECTURE.md).
