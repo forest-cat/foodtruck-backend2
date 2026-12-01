@@ -20,6 +20,38 @@ paths:
       responses:
         "200":
           description: Current inventory snapshot.
+  /api/v1/dashboard:
+    get:
+      operationId: getLogisticsDashboard
+      summary: Get the combined truck, inventory, tour and activity overview
+      responses:
+        "200":
+          description: Dashboard data assembled from persisted inventory events and transport orders.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /api/v1/trucks:
+    get:
+      operationId: getTrucks
+      summary: List trucks that have reported inventory
+      responses:
+        "200":
+          description: Truck status and per-item minimum stock overview.
+  /api/v1/transport-orders:
+    get:
+      operationId: getTransportOrders
+      summary: List replenishment orders sent to the route-planning adapter
+      responses:
+        "200":
+          description: Transport orders and tour-provider statuses.
+  /api/v1/actions:
+    get:
+      operationId: getBackendActions
+      summary: List persisted backend actions by category
+      responses:
+        "200":
+          description: Inventory-change and replenishment actions, newest first.
   /api/v1/inventory-changes:
     post:
       operationId: reportInventoryChange
@@ -39,6 +71,68 @@ paths:
           description: Invalid request.
 components:
   schemas:
+    Dashboard:
+      type: object
+      required: [trucks, inventory, transportOrders, actions, generatedAt]
+      properties:
+        trucks:
+          type: array
+          items:
+            type: object
+            properties:
+              truckId:
+                type: string
+              status:
+                type: string
+                enum: [stock_ok, needs_restock]
+              itemCount:
+                type: integer
+              lowStockCount:
+                type: integer
+              lastReportedAt:
+                type: string
+                format: date-time
+                nullable: true
+              items:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    articleId:
+                      type: string
+                    quantity:
+                      type: integer
+                    minimum:
+                      type: integer
+                      nullable: true
+        inventory:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        transportOrders:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        actions:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+                enum: [inventory, replenishment]
+              categoryLabel:
+                type: string
+              timestamp:
+                type: string
+                format: date-time
+              summary:
+                type: string
+        generatedAt:
+          type: string
+          format: date-time
     InventoryChangeRequest:
       type: object
       required: [truckId, timestamp, items]

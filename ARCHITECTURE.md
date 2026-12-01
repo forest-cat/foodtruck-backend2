@@ -67,6 +67,8 @@ mix test
 mix run --no-halt
 ```
 
+Die Weboberfläche unter `/` fragt `GET /api/v1/dashboard` ab. Trucks werden aus tatsächlich gemeldeten Beständen abgeleitet; `GET /api/v1/trucks`, `/api/v1/transport-orders` und `/api/v1/actions` stellen die gleichen Verantwortungsbereiche separat bereit. Die Aktivitätshistorie unterscheidet Bestandsmeldungen von Nachbestell-/Tourenaufträgen. Im Demo-Modus erscheint der Provider `demo-stub`; `MULTIROUTE_API_URL` aktiviert den beschriebenen externen Adapter.
+
 In einem zweiten Terminal:
 
 ```sh

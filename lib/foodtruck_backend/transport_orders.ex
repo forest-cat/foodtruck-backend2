@@ -39,7 +39,8 @@ defmodule FoodtruckBackend.TransportOrders do
          %{
            status: "accepted",
            provider: "multiroute",
-           response: response_body
+           response: response_body,
+           order: order
          }}
 
       {:ok, {{_version, status, _reason}, _headers, response_body}} ->

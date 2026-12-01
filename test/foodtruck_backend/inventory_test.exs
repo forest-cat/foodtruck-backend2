@@ -10,7 +10,7 @@ defmodule FoodtruckBackend.InventoryTest do
 
     assert conn.status == 200
     assert get_resp_header(conn, "content-type") == ["text/html; charset=utf-8"]
-    assert conn.resp_body =~ "Food Truck – Bestandsdemo"
+    assert conn.resp_body =~ "Logistik-Cockpit"
   end
 
   test "accepts a sale and creates a transport order below minimum stock" do
@@ -39,6 +39,23 @@ defmodule FoodtruckBackend.InventoryTest do
     assert hd(body["inventory"])["quantity"] < burger.minimum
     assert body["transportOrder"]["status"] == "accepted"
     assert body["transportOrder"]["provider"] == "demo-stub"
+
+    dashboard_conn = conn(:get, "/api/v1/dashboard") |> Router.call(Router.init([]))
+    dashboard = Jason.decode!(dashboard_conn.resp_body)
+
+    assert Enum.any?(dashboard["trucks"], &(&1["truckId"] == "TRUCK-01"))
+    assert Enum.any?(dashboard["transportOrders"], &(&1["messageId"] == body["messageId"]))
+    assert Enum.any?(dashboard["actions"], fn action ->
+             action["messageId"] == body["messageId"] and action["category"] == "replenishment"
+           end)
+
+    orders_conn = conn(:get, "/api/v1/transport-orders") |> Router.call(Router.init([]))
+    orders = Jason.decode!(orders_conn.resp_body)["items"]
+    assert Enum.any?(orders, &(&1["messageId"] == body["messageId"]))
+
+    actions_conn = conn(:get, "/api/v1/actions") |> Router.call(Router.init([]))
+    actions = Jason.decode!(actions_conn.resp_body)["items"]
+    assert Enum.any?(actions, &(&1["messageId"] == body["messageId"]))
   end
 
   test "retries with the same message id are idempotent" do

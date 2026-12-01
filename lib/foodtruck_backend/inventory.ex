@@ -14,6 +14,7 @@ defmodule FoodtruckBackend.Inventory do
 
   def report_change(payload), do: GenServer.call(__MODULE__, {:report_change, payload}, 15_000)
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
+  def dashboard, do: GenServer.call(__MODULE__, :dashboard)
 
   @impl true
   def init(opts) do
@@ -43,28 +44,35 @@ defmodule FoodtruckBackend.Inventory do
   end
 
   def handle_call(:snapshot, _from, state) do
-    stocks =
+    {:reply, inventory_snapshot(state.table), state}
+  end
+
+  def handle_call(:dashboard, _from, state) do
+    stocks = inventory_snapshot(state.table)
+
+    events =
       :dets.foldl(
         fn
-          {{:stock, truck_id, article_id}, quantity}, acc ->
-            [
-              %{
-                truckId: truck_id,
-                articleId: article_id,
-                quantity: quantity,
-                minimum: read_minimum(state.table, truck_id, article_id)
-              }
-              | acc
-            ]
-
-          _, acc ->
-            acc
+          {{:processed, _message_id}, event}, acc -> [event | acc]
+          _, acc -> acc
         end,
         [],
         state.table
       )
+      |> Enum.sort_by(& &1.timestamp, :desc)
 
-    {:reply, Enum.sort_by(stocks, &{&1.truckId, &1.articleId}), state}
+    trucks = build_trucks(stocks, events)
+    transport_orders = build_transport_orders(events)
+    actions = build_actions(events, transport_orders)
+
+    {:reply,
+     %{
+       trucks: trucks,
+       inventory: stocks,
+       transportOrders: transport_orders,
+       actions: actions,
+       generatedAt: DateTime.utc_now() |> DateTime.to_iso8601()
+     }, state}
   end
 
   @impl true
@@ -229,6 +237,132 @@ defmodule FoodtruckBackend.Inventory do
       [{^key, quantity}] -> quantity
       [] -> 0
     end
+  end
+
+  defp inventory_snapshot(table) do
+    stocks =
+      :dets.foldl(
+        fn
+          {{:stock, truck_id, article_id}, quantity}, acc ->
+            [
+              %{
+                truckId: truck_id,
+                articleId: article_id,
+                quantity: quantity,
+                minimum: read_minimum(table, truck_id, article_id)
+              }
+              | acc
+            ]
+
+          _, acc ->
+            acc
+        end,
+        [],
+        table
+      )
+
+    Enum.sort_by(stocks, &{&1.truckId, &1.articleId})
+  end
+
+  defp build_trucks(stocks, events) do
+    stocks
+    |> Enum.group_by(& &1.truckId)
+    |> Enum.map(fn {truck_id, items} ->
+      latest_event = Enum.find(events, &(&1.truckId == truck_id))
+
+      low_stock_count =
+        Enum.count(items, fn item ->
+          is_integer(item.minimum) and item.quantity < item.minimum
+        end)
+
+      %{
+        truckId: truck_id,
+        status: if(low_stock_count > 0, do: "needs_restock", else: "stock_ok"),
+        itemCount: length(items),
+        lowStockCount: low_stock_count,
+        lastReportedAt: latest_event && latest_event.timestamp,
+        items: items
+      }
+    end)
+    |> Enum.sort_by(& &1.truckId)
+  end
+
+  defp build_transport_orders(events) do
+    Enum.flat_map(events, fn event ->
+      case event.transportOrder do
+        order when is_map(order) ->
+          request = Map.get(order, :order, %{})
+
+          [
+            %{
+              messageId: event.messageId,
+              truckId: event.truckId,
+              createdAt: event.timestamp,
+              status: Map.get(order, :status, "unknown"),
+              provider: Map.get(order, :provider, "multiroute"),
+              tourId: Map.get(order, :tourId),
+              reference: Map.get(request, :reference, "FOOD-#{event.messageId}"),
+              items: Map.get(request, :items, []),
+              error: Map.get(order, :error)
+            }
+          ]
+
+        _ ->
+          []
+      end
+    end)
+    |> Enum.sort_by(& &1.createdAt, :desc)
+  end
+
+  defp build_actions(events, transport_orders) do
+    inventory_actions =
+      Enum.map(events, fn event ->
+        below_minimum =
+          Enum.any?(event.inventory, fn item ->
+            is_integer(item.minimum) and item.quantity < item.minimum
+          end)
+
+        %{
+          id: "inventory-#{event.messageId}",
+          category: "inventory",
+          categoryLabel: "Bestandsmeldung",
+          type: "inventory_change",
+          timestamp: event.timestamp,
+          truckId: event.truckId,
+          messageId: event.messageId,
+          status: "processed",
+          summary:
+            if(below_minimum,
+              do: "Bestand aktualisiert – Mindestbestand unterschritten",
+              else: "Bestand aktualisiert"
+            ),
+          items: event.inventory
+        }
+      end)
+
+    replenishment_actions =
+      Enum.map(transport_orders, fn order ->
+        %{
+          id: "replenishment-#{order.messageId}",
+          category: "replenishment",
+          categoryLabel: "Nachbestellung / Tour",
+          type: "transport_order",
+          timestamp: order.createdAt,
+          truckId: order.truckId,
+          messageId: order.messageId,
+          status: order.status,
+          summary:
+            if(order.tourId,
+              do: "Tour #{order.tourId} an #{order.provider} übergeben",
+              else: "Transportauftrag #{order.reference} an #{order.provider} übergeben"
+            ),
+          items: order.items,
+          error: order.error
+        }
+      end)
+
+    (inventory_actions ++ replenishment_actions)
+    |> Enum.sort_by(& &1.timestamp, :desc)
   end
 
   defp read_minimum(table, truck_id, article_id) do
