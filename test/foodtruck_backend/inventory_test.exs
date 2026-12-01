@@ -5,6 +5,14 @@ defmodule FoodtruckBackend.InventoryTest do
 
   alias FoodtruckBackendWeb.Router
 
+  test "serves the live demo page at the root path" do
+    conn = conn(:get, "/") |> Router.call(Router.init([]))
+
+    assert conn.status == 200
+    assert get_resp_header(conn, "content-type") == ["text/html; charset=utf-8"]
+    assert conn.resp_body =~ "Food Truck – Bestandsdemo"
+  end
+
   test "accepts a sale and creates a transport order below minimum stock" do
     [burger] =
       Enum.filter(FoodtruckBackend.Inventory.snapshot(), fn item ->

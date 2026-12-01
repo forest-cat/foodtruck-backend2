@@ -10,7 +10,7 @@ mix test
 mix run --no-halt
 ```
 
-In einem zweiten Terminal:
+Danach die Live-Demo unter [http://localhost:8080/](http://localhost:8080/) öffnen. Sie zeigt den aktuellen Bestand und bietet ein Formular zum Senden einer Bestandsänderung. Alternativ sind die API-Endpunkte im zweiten Terminal nutzbar:
 
 ```sh
 curl -s http://localhost:8080/health
