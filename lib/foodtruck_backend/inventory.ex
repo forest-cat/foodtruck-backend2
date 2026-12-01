@@ -396,6 +396,16 @@ defmodule FoodtruckBackend.Inventory do
       seed_if_missing({:minimum, "TRUCK-01", "ART-BURGER-01"}, 5)
       seed_if_missing({:stock, "TRUCK-01", "ART-DRINK-02"}, 12)
       seed_if_missing({:minimum, "TRUCK-01", "ART-DRINK-02"}, 4)
+
+      seed_if_missing({:stock, "TRUCK-02", "ART-BURGER-01"}, 10)
+      seed_if_missing({:minimum, "TRUCK-02", "ART-BURGER-01"}, 8)
+      seed_if_missing({:stock, "TRUCK-02", "ART-DRINK-02"}, 12)
+      seed_if_missing({:minimum, "TRUCK-02", "ART-DRINK-02"}, 8)
+
+      seed_if_missing({:stock, "TRUCK-03", "ART-BURGER-01"}, 2)
+      seed_if_missing({:minimum, "TRUCK-03", "ART-BURGER-01"}, 1)
+      seed_if_missing({:stock, "TRUCK-03", "ART-DRINK-02"}, 5)
+      seed_if_missing({:minimum, "TRUCK-03", "ART-DRINK-02"}, 4)
     end
   end
 
